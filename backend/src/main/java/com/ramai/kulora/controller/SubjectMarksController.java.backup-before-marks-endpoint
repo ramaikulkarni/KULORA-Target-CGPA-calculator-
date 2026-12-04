@@ -1,0 +1,194 @@
+package com.ramai.kulora.controller;
+
+import com.ramai.kulora.entity.CurriculumSubject;
+import com.ramai.kulora.entity.StudentCurriculum;
+import com.ramai.kulora.repository.CurriculumSubjectRepository;
+import com.ramai.kulora.repository.StudentCurriculumRepository;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/curriculum")
+public class SubjectMarksController {
+
+    private final StudentCurriculumRepository curriculumRepository;
+    private final CurriculumSubjectRepository subjectRepository;
+
+    public SubjectMarksController(
+            StudentCurriculumRepository curriculumRepository,
+            CurriculumSubjectRepository subjectRepository) {
+        this.curriculumRepository = curriculumRepository;
+        this.subjectRepository = subjectRepository;
+    }
+
+    public static class SubjectMarksRequest {
+        public Long subjectId;
+        public Double cca1;
+        public Double cca2;
+        public Double midterm;
+        public Double endTerm;
+        public Double lca1;
+        public Double lca2;
+        public Double lca3;
+    }
+
+    public static class MarksRequest {
+        public List<SubjectMarksRequest> subjects;
+    }
+
+    private Long getStudentId(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+
+        if (session == null || session.getAttribute("studentId") == null) {
+            return null;
+        }
+
+        return (Long) session.getAttribute("studentId");
+    }
+
+    private String validateMark(Double value, double maximum, String name) {
+        if (value == null) {
+            return null;
+        }
+
+        if (!Double.isFinite(value) || value < 0 || value > maximum) {
+            return name + " must be between 0 and " + (int) maximum + ".";
+        }
+
+        return null;
+    }
+
+    @PutMapping("/{curriculumId}/marks")
+    @Transactional
+    public ResponseEntity<?> saveMarks(
+            @PathVariable Long curriculumId,
+            @RequestBody MarksRequest requestBody,
+            HttpServletRequest request) {
+
+        Long studentId = getStudentId(request);
+
+        if (studentId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Please login first."));
+        }
+
+        if (requestBody == null
+                || requestBody.subjects == null
+                || requestBody.subjects.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Please provide subject marks."));
+        }
+
+        Optional<StudentCurriculum> curriculumOptional =
+                curriculumRepository.findByIdAndStudentId(
+                        curriculumId, studentId);
+
+        if (curriculumOptional.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("message", "Curriculum not found."));
+        }
+
+        StudentCurriculum curriculum = curriculumOptional.get();
+
+        if (!"CONFIRMED".equalsIgnoreCase(curriculum.getStatus())) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Please confirm the curriculum first."));
+        }
+
+        Set<Long> processedIds = new HashSet<>();
+        List<CurriculumSubject> updatedSubjects = new ArrayList<>();
+
+        for (SubjectMarksRequest marks : requestBody.subjects) {
+
+            if (marks == null || marks.subjectId == null) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("message", "Every subject must have a valid subjectId."));
+            }
+
+            if (!processedIds.add(marks.subjectId)) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("message", "Duplicate subjectId: " + marks.subjectId));
+            }
+
+            Optional<CurriculumSubject> subjectOptional =
+                    subjectRepository.findByIdAndCurriculumId(
+                            marks.subjectId, curriculumId);
+
+            if (subjectOptional.isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("message",
+                                "Subject does not belong to this curriculum: " + marks.subjectId));
+            }
+
+            CurriculumSubject subject = subjectOptional.get();
+
+            boolean practical =
+                    "PRACTICAL".equalsIgnoreCase(subject.getSubjectType());
+
+            String error;
+
+            if (practical) {
+                if (marks.cca1 != null || marks.cca2 != null
+                        || marks.midterm != null || marks.endTerm != null) {
+                    return ResponseEntity.badRequest()
+                            .body(Map.of("message",
+                                    "Theory marks cannot be entered for practical subject: "
+                                            + subject.getSubjectName()));
+                }
+
+                error = validateMark(marks.lca1, 33, "LCA1");
+                if (error == null) error = validateMark(marks.lca2, 33, "LCA2");
+                if (error == null) error = validateMark(marks.lca3, 34, "LCA3");
+
+            } else {
+                if (marks.lca1 != null || marks.lca2 != null || marks.lca3 != null) {
+                    return ResponseEntity.badRequest()
+                            .body(Map.of("message",
+                                    "Practical marks cannot be entered for theory subject: "
+                                            + subject.getSubjectName()));
+                }
+
+                error = validateMark(marks.cca1, 15, "CCA1");
+                if (error == null) error = validateMark(marks.cca2, 15, "CCA2");
+                if (error == null) error = validateMark(marks.midterm, 30, "Midterm");
+                if (error == null) error = validateMark(marks.endTerm, 40, "End-term");
+            }
+
+            if (error != null) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("message",
+                                subject.getSubjectName() + ": " + error));
+            }
+
+            // Null means "not supplied"; preserve the previously saved value.
+            if (marks.cca1 != null) subject.setCca1(marks.cca1);
+            if (marks.cca2 != null) subject.setCca2(marks.cca2);
+            if (marks.midterm != null) subject.setMidterm(marks.midterm);
+            if (marks.endTerm != null) subject.setEndTerm(marks.endTerm);
+
+            if (marks.lca1 != null) subject.setLca1(marks.lca1);
+            if (marks.lca2 != null) subject.setLca2(marks.lca2);
+            if (marks.lca3 != null) subject.setLca3(marks.lca3);
+
+            updatedSubjects.add(subject);
+        }
+
+        subjectRepository.saveAll(updatedSubjects);
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("message", "Subject marks saved successfully.");
+        response.put("curriculumId", curriculumId);
+        response.put("updatedSubjectCount", updatedSubjects.size());
+        response.put("subjects", updatedSubjects);
+
+        return ResponseEntity.ok(response);
+    }
+}

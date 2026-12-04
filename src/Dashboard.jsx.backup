@@ -1,0 +1,1068 @@
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import {
+  BookOpen,
+  GraduationCap,
+  LayoutDashboard,
+  Target,
+  Info,
+  CircleHelp,
+  Bell,
+  LogOut,
+  Plus,
+  Trash2,
+  Pencil,
+  Check,
+  X,
+  Sparkles,
+  TrendingUp,
+  Award,
+  Calculator,
+  Lightbulb,
+  ArrowUpRight,
+  Menu,
+  ChevronDown,
+  ShieldCheck,
+} from "lucide-react";
+
+import "./Dashboard.css";
+import CurriculumSetup from "./CurriculumSetup";
+
+const emptySubject = () => ({
+  id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+  name: "",
+  credits: "",
+  cca1: "",
+  cca2: "",
+  midterm: "",
+});
+
+const numberOrZero = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+};
+
+function Dashboard({ loginId, fullName, onLogout }) {
+  const storageKey = `kulora-dashboard-${loginId || "guest"}`;
+
+  const [initialData] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+
+      if (saved) {
+        const data = JSON.parse(saved);
+
+        return {
+          targetCgpa: data.targetCgpa ?? "",
+          currentCgpa: data.currentCgpa ?? "",
+          semester: data.semester ?? "Semester 4",
+          subjects:
+            Array.isArray(data.subjects) && data.subjects.length
+              ? data.subjects
+              : [emptySubject()],
+        };
+      }
+    } catch {
+      console.error("Could not load saved dashboard data.");
+    }
+
+    return {
+      targetCgpa: "",
+      currentCgpa: "",
+      semester: "Semester 4",
+      subjects: [emptySubject()],
+    };
+  });
+
+  const [targetCgpa, setTargetCgpa] = useState(initialData.targetCgpa);
+  const [currentCgpa, setCurrentCgpa] = useState(initialData.currentCgpa);
+  const [semester, setSemester] = useState(initialData.semester);
+const [subjects, setSubjects] = useState(initialData.subjects);
+
+  const handleSubjectsLoaded = useCallback((loadedSubjects) => {
+    const normalizedSubjects = loadedSubjects.map((subject) => {
+      const subjectType =
+        String(subject.subjectType || "THEORY").toUpperCase();
+
+      return {
+        ...subject,
+        subjectType,
+        assessmentPattern: subject.assessmentPattern ||
+          (subjectType === "PRACTICAL" ? "LCA" : "THEORY"),
+        cca1: subject.cca1 ?? "",
+        cca2: subject.cca2 ?? "",
+        midterm: subject.midterm ?? "",
+        lca1: subject.lca1 ?? "",
+        lca2: subject.lca2 ?? "",
+        lca3: subject.lca3 ?? "",
+        endTerm: subject.endTerm ?? "",
+      };
+    });
+
+    setSubjects(
+      normalizedSubjects.length ? normalizedSubjects : [emptySubject()]
+    );
+  }, []);
+
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newSubject, setNewSubject] = useState(emptySubject());
+  const [editingId, setEditingId] = useState(null);
+  const [message, setMessage] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const data = {
+        targetCgpa,
+        currentCgpa,
+        semester,
+        subjects,
+      };
+
+      localStorage.setItem(storageKey, JSON.stringify(data));
+    } catch {
+      console.error("Could not save dashboard data.");
+    }
+  }, [storageKey, targetCgpa, currentCgpa, semester, subjects]);
+
+  const displayName = fullName?.trim() || loginId || "Student";
+
+  const internalTotals = useMemo(() => {
+    return subjects.map((subject) => {
+      const cca1 = numberOrZero(subject.cca1);
+      const cca2 = numberOrZero(subject.cca2);
+      const midterm = numberOrZero(subject.midterm);
+
+      const internal = cca1 + cca2 + midterm;
+
+      const valid =
+        cca1 >= 0 &&
+        cca1 <= 15 &&
+        cca2 >= 0 &&
+        cca2 <= 15 &&
+        midterm >= 0 &&
+        midterm <= 30;
+
+      return {
+        ...subject,
+        internal,
+        valid,
+      };
+    });
+  }, [subjects]);
+
+  const progress = useMemo(() => {
+    const current = Number(currentCgpa);
+    const target = Number(targetCgpa);
+
+    if (
+      !currentCgpa ||
+      !targetCgpa ||
+      !Number.isFinite(current) ||
+      !Number.isFinite(target) ||
+      target <= 0
+    ) {
+      return null;
+    }
+
+    return Math.min(100, Math.max(0, (current / target) * 100));
+  }, [currentCgpa, targetCgpa]);
+
+  const averageInternal = useMemo(() => {
+    const namedSubjects = internalTotals.filter(
+      (subject) => subject.name.trim()
+    );
+
+    if (!namedSubjects.length) return null;
+
+    return (
+      namedSubjects.reduce(
+        (sum, subject) => sum + subject.internal,
+        0
+      ) / namedSubjects.length
+    );
+  }, [internalTotals]);
+
+  const updateSubject = (id, field, value) => {
+    setSubjects((previous) =>
+      previous.map((subject) =>
+        subject.id === id
+          ? { ...subject, [field]: value }
+          : subject
+      )
+    );
+  };
+
+  const addSubject = () => {
+    if (!newSubject.name.trim()) {
+      setMessage("Please enter a subject name.");
+      return;
+    }
+
+    if (!newSubject.credits || Number(newSubject.credits) <= 0) {
+      setMessage("Please enter valid subject credits.");
+      return;
+    }
+
+    setSubjects((previous) => [...previous, newSubject]);
+    setNewSubject(emptySubject());
+    setShowAddForm(false);
+    setMessage("Subject added successfully.");
+  };
+
+  const deleteSubject = (id) => {
+    setSubjects((previous) =>
+      previous.length > 1
+        ? previous.filter((subject) => subject.id !== id)
+        : [emptySubject()]
+    );
+
+    if (editingId === id) {
+      setEditingId(null);
+    }
+
+    setMessage("Subject removed.");
+  };
+
+  const handleCalculate = () => {
+    const target = Number(targetCgpa);
+    const current = Number(currentCgpa);
+
+    if (!targetCgpa || target < 0 || target > 10) {
+      setMessage("Enter a target CGPA between 0 and 10.");
+      return;
+    }
+
+    if (!currentCgpa || current < 0 || current > 10) {
+      setMessage("Enter your current CGPA between 0 and 10.");
+      return;
+    }
+
+    if (!subjects.some((subject) => subject.name.trim())) {
+      setMessage("Add at least one subject before continuing.");
+      return;
+    }
+
+    const invalidSubject = internalTotals.find(
+      (subject) => subject.name.trim() && !subject.valid
+    );
+
+    if (invalidSubject) {
+      setMessage(
+        `Check marks for ${invalidSubject.name}. CCA marks must be out of 15 each and Midterm out of 30.`
+      );
+      return;
+    }
+
+    setMessage(
+      "Your marks are ready. Required end-term marks will be calculated after connecting the verified MIT-WPU grading policy."
+    );
+  };
+
+  const toggleEdit = (id) => {
+    if (editingId === id) {
+      setEditingId(null);
+      setMessage("Subject details saved.");
+    } else {
+      setEditingId(id);
+      setMessage("You can now edit subject name and credits.");
+    }
+  };
+
+  return (
+    <main className="dashboard-page">
+
+      {/* SIDEBAR */}
+      <aside
+        className={`dashboard-sidebar ${
+          sidebarOpen ? "sidebar-open" : ""
+        }`}
+      >
+        <div className="sidebar-brand">
+          <div className="sidebar-logo">
+            <BookOpen size={29} />
+            <span className="sidebar-logo-spark">âœ¦</span>
+          </div>
+
+          <div>
+            <h2>KULORA</h2>
+            <p>Legacy that shines.</p>
+          </div>
+
+          <button
+            className="sidebar-close"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close menu"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="sidebar-quote">
+          <span>Dream Big,</span>
+          <strong>Score Higher!</strong>
+          <div className="quote-underline" />
+        </div>
+
+        <div className="sidebar-label">WORKSPACE</div>
+
+        <nav className="sidebar-nav">
+          <button className="nav-item active">
+            <LayoutDashboard size={19} />
+            <span>Dashboard</span>
+          </button>
+
+          <button
+            className="nav-item"
+            onClick={() =>
+              document
+                .getElementById("target-section")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
+          >
+            <Target size={19} />
+            <span>Target CGPA</span>
+          </button>
+
+          <button
+            className="nav-item"
+            onClick={() =>
+              setMessage("KULORA helps you plan your semester marks.")
+            }
+          >
+            <Info size={19} />
+            <span>About</span>
+          </button>
+
+          <button
+            className="nav-item"
+            onClick={() =>
+              setMessage(
+                "Enter your marks and credits carefully. Check official university grading rules."
+              )
+            }
+          >
+            <CircleHelp size={19} />
+            <span>Help</span>
+          </button>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="sidebar-university">
+            <div className="university-emblem">
+              <GraduationCap size={25} />
+            </div>
+
+            <div>
+              <strong>MIT-WPU</strong>
+              <span>Teach You. For Tomorrow.</span>
+            </div>
+          </div>
+
+          <div className="sidebar-copyright">
+            Â© 2026 KULORA. All rights reserved.
+          </div>
+        </div>
+      </aside>
+
+      {sidebarOpen && (
+        <button
+          className="sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close navigation"
+        />
+      )}
+
+      {/* MAIN DASHBOARD */}
+      <section className="dashboard-main">
+
+        {/* TOPBAR */}
+        <header className="dashboard-topbar">
+          <div className="topbar-left">
+            <button
+              className="mobile-menu"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu size={22} />
+            </button>
+
+            <div className="topbar-university-icon">
+              <GraduationCap size={22} />
+            </div>
+
+            <strong>MIT-WPU</strong>
+            <span className="topbar-divider" />
+
+            <span className="topbar-page-name">
+              Target CGPA Predictor
+            </span>
+          </div>
+
+          <div className="topbar-right">
+            <button
+              className="notification-button"
+              onClick={() => setMessage("You're all caught up!")}
+              aria-label="Notifications"
+            >
+              <Bell size={20} />
+              <i />
+            </button>
+
+            <div className="topbar-user">
+              <div className="user-avatar">
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+
+              <div className="user-details">
+                <strong>{displayName}</strong>
+                <span>Student</span>
+              </div>
+
+              <button
+                className="logout-button"
+                onClick={onLogout}
+                title="Logout"
+                aria-label="Logout"
+              >
+                <LogOut size={19} />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div className="dashboard-content">
+
+          {/* WELCOME */}
+          <section className="welcome-section">
+            <div className="welcome-copy">
+              <div className="welcome-eyebrow">
+                <Sparkles size={15} />
+                YOUR ACADEMIC JOURNEY
+              </div>
+
+              <h1>
+                Welcome Back,{" "}
+                <span>{displayName.split(" ")[0]}!</span> ðŸ‘‹
+              </h1>
+
+              <p>
+                Plan your end-term marks and reach your target CGPA.
+              </p>
+
+              <div className="welcome-mini-line" />
+            </div>
+
+            <div className="welcome-art" aria-hidden="true">
+              <div className="welcome-orbit orbit-a" />
+              <div className="welcome-orbit orbit-b" />
+              <div className="welcome-orbit orbit-c" />
+              <div className="welcome-art-glow" />
+
+              <div className="welcome-cap">
+                <GraduationCap size={94} strokeWidth={1.25} />
+              </div>
+
+              <div className="welcome-art-star star-a">âœ¦</div>
+              <div className="welcome-art-star star-b">âœ§</div>
+              <div className="welcome-art-star star-c">âœ¦</div>
+              <div className="welcome-art-dot dot-a" />
+              <div className="welcome-art-dot dot-b" />
+            </div>
+          </section>
+
+          {/* SUMMARY CARDS */}
+          <section className="summary-grid">
+
+            <article className="summary-card">
+              <div className="summary-card-top">
+                <div className="summary-icon purple-icon">
+                  <Award size={22} />
+                </div>
+
+                <span className="summary-card-label">
+                  CURRENT CGPA
+                </span>
+              </div>
+
+              <div className="summary-value">
+                {currentCgpa
+                  ? Number(currentCgpa).toFixed(2)
+                  : "â€”"}
+                <small>/ 10</small>
+              </div>
+
+              <p>Your previous cumulative score</p>
+              <div className="summary-card-glow purple-glow" />
+            </article>
+
+            <article className="summary-card">
+              <div className="summary-card-top">
+                <div className="summary-icon pink-icon">
+                  <Target size={22} />
+                </div>
+
+                <span className="summary-card-label">
+                  TARGET CGPA
+                </span>
+              </div>
+
+              <div className="summary-value">
+                {targetCgpa
+                  ? Number(targetCgpa).toFixed(2)
+                  : "â€”"}
+                <small>/ 10</small>
+              </div>
+
+              <p>Your academic goal</p>
+              <div className="summary-card-glow pink-glow" />
+            </article>
+
+            <article className="summary-card progress-summary">
+              <div className="summary-card-top">
+                <div className="summary-icon green-icon">
+                  <TrendingUp size={22} />
+                </div>
+
+                <span className="summary-card-label">
+                  YOUR PROGRESS
+                </span>
+              </div>
+
+              <div className="progress-summary-body">
+                <div
+                  className="progress-ring"
+                  style={{
+                    "--progress": `${progress ?? 0}%`,
+                  }}
+                >
+                  <div className="progress-ring-inner">
+                    <strong>
+                      {progress === null
+                        ? "â€”"
+                        : `${Math.round(progress)}%`}
+                    </strong>
+                  </div>
+                </div>
+
+                <div>
+                  <strong className="progress-message">
+                    {progress === null
+                      ? "Set your goal"
+                      : "Keep moving forward!"}
+                  </strong>
+
+                  <p>Closer to your goal! âœ¨</p>
+                </div>
+              </div>
+
+              <div className="summary-card-glow green-glow" />
+            </article>
+
+          </section>
+
+          {/* TARGET CGPA PANEL */}
+          <section className="target-panel" id="target-section">
+            <div className="target-panel-decoration" />
+
+            <div className="target-panel-content">
+              <div className="target-heading">
+                <div className="target-heading-icon">
+                  <Target size={25} />
+                </div>
+
+                <div>
+                  <h2>Set Your Target CGPA</h2>
+                  <p>
+                    Set a goal and plan the marks you need to achieve it.
+                  </p>
+                </div>
+              </div>
+
+              <div className="target-controls">
+
+                <label className="target-field">
+                  <span>Current CGPA</span>
+
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.01"
+                    placeholder="e.g. 6.81"
+                    value={currentCgpa}
+                    onChange={(event) =>
+                      setCurrentCgpa(event.target.value)
+                    }
+                  />
+                </label>
+
+                <label className="target-field">
+                  <span>Target CGPA</span>
+
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.01"
+                    placeholder="e.g. 8.00"
+                    value={targetCgpa}
+                    onChange={(event) =>
+                      setTargetCgpa(event.target.value)
+                    }
+                  />
+                </label>
+
+                <label className="target-field semester-field">
+                  <span>Current Semester</span>
+
+                  <div className="select-wrap">
+                    <select
+                      value={semester}
+                      onChange={(event) =>
+                        setSemester(event.target.value)
+                      }
+                    >
+                      {Array.from({ length: 8 }, (_, index) => (
+                        <option key={index + 1}>
+                          Semester {index + 1}
+                        </option>
+                      ))}
+                    </select>
+
+                    <ChevronDown size={17} />
+                  </div>
+                </label>
+
+                <button
+                  className="calculate-button"
+                  onClick={handleCalculate}
+                >
+                  <Calculator size={19} />
+                  Check Required Marks
+                  <ArrowUpRight size={18} />
+                </button>
+
+              </div>
+            </div>
+          </section>
+
+{/* CURRICULUM SETUP */}
+          <CurriculumSetup
+            semester={semester}
+            onSubjectsLoaded={handleSubjectsLoaded}
+            onMessage={setMessage}
+          />
+
+          {/* SUBJECT MARKS */}
+          <section className="subjects-section">
+
+            <div className="section-heading-row">
+              <div>
+                <div className="section-eyebrow">
+                  MARKS PLANNER
+                </div>
+
+                <h2>Subject-wise Marks</h2>
+
+                <p>
+                  Enter your internal marks for each subject.
+                </p>
+              </div>
+
+              <button
+                className="add-subject-button"
+                onClick={() => {
+                  setShowAddForm((value) => !value);
+                  setMessage("");
+                }}
+              >
+                {showAddForm ? (
+                  <X size={18} />
+                ) : (
+                  <Plus size={18} />
+                )}
+
+                {showAddForm ? "Cancel" : "Add Subject"}
+              </button>
+            </div>
+
+            {/* ADD SUBJECT FORM */}
+            {showAddForm && (
+              <div className="add-subject-panel">
+                <div className="add-subject-title">
+                  <Plus size={18} />
+                  Add a new subject
+                </div>
+
+                <div className="add-subject-fields">
+
+                  <label>
+                    Subject name
+
+                    <input
+                      value={newSubject.name}
+                      onChange={(event) =>
+                        setNewSubject((old) => ({
+                          ...old,
+                          name: event.target.value,
+                        }))
+                      }
+                      placeholder="e.g. Machine Learning"
+                    />
+                  </label>
+
+                  <label>
+                    Credits
+
+                    <input
+                      type="number"
+                      min="0.5"
+                      step="0.5"
+                      value={newSubject.credits}
+                      onChange={(event) =>
+                        setNewSubject((old) => ({
+                          ...old,
+                          credits: event.target.value,
+                        }))
+                      }
+                      placeholder="e.g. 4"
+                    />
+                  </label>
+
+                  <button onClick={addSubject}>
+                    <Check size={17} />
+                    Add Subject
+                  </button>
+
+                </div>
+              </div>
+            )}
+
+            {/* DESKTOP SUBJECT TABLE */}
+            <div className="subject-table-wrap">
+              <table className="subject-table">
+
+                <thead>
+                  <tr>
+                    <th>SUBJECT</th>
+                    <th>CCA 1 <small>/15</small></th>
+                    <th>CCA 2 <small>/15</small></th>
+                    <th>MIDTERM <small>/30</small></th>
+                    <th>INTERNAL <small>/60</small></th>
+                    <th>END TERM <small>/40</small></th>
+                    <th>STATUS</th>
+                    <th>ACTIONS</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {internalTotals.map((subject) => (
+                    <tr key={subject.id}>
+
+                      <td className="subject-name-cell">
+                        <div className="subject-name-content">
+
+                          <span className="subject-symbol">
+                            <BookOpen size={20} />
+                          </span>
+
+                          <div className="subject-name-fields">
+
+                            <input
+                              className="subject-name-input"
+                              type="text"
+                              value={subject.name}
+                              readOnly={editingId !== subject.id}
+                              onChange={(event) =>
+                                updateSubject(
+                                  subject.id,
+                                  "name",
+                                  event.target.value
+                                )
+                              }
+                              placeholder="Enter subject name"
+                            />
+
+                            <input
+                              className="subject-credit-input"
+                              type="number"
+                              min="0.5"
+                              step="0.5"
+                              placeholder="Credits (e.g. 4)"
+                              value={subject.credits}
+                              readOnly={editingId !== subject.id}
+                              onChange={(event) =>
+                                updateSubject(
+                                  subject.id,
+                                  "credits",
+                                  event.target.value
+                                )
+                              }
+                            />
+
+                          </div>
+                        </div>
+                      </td>
+
+                      {["cca1", "cca2", "midterm"].map((field) => (
+                        <td key={field}>
+                          <input
+                            className="marks-input"
+                            type="number"
+                            min="0"
+                            max={field === "midterm" ? "30" : "15"}
+                            value={subject[field]}
+                            placeholder="â€”"
+                            onChange={(event) =>
+                              updateSubject(
+                                subject.id,
+                                field,
+                                event.target.value
+                              )
+                            }
+                          />
+                        </td>
+                      ))}
+
+                      <td>
+                        <span
+                          className={`internal-mark ${
+                            subject.valid ? "" : "invalid-mark"
+                          }`}
+                        >
+                          {subject.name.trim()
+                            ? subject.internal
+                            : "â€”"}
+                          {subject.name.trim() ? " / 60" : ""}
+                        </span>
+                      </td>
+
+                      <td>
+                        <span className="endterm-pending">
+                          Pending policy
+                        </span>
+                      </td>
+
+                      <td>
+                        {subject.name.trim() ? (
+                          subject.valid ? (
+                            subject.internal >= 24 ? (
+                              <span className="status-pill status-eligible">
+                                <Check size={13} />
+                                Eligible
+                              </span>
+                            ) : (
+                              <span className="status-pill status-warning">
+                                Need 24
+                              </span>
+                            )
+                          ) : (
+                            <span className="status-pill status-invalid">
+                              Check marks
+                            </span>
+                          )
+                        ) : (
+                          <span className="status-pill status-empty">
+                            Add details
+                          </span>
+                        )}
+                      </td>
+
+                      {/* ACTION BUTTONS */}
+                      <td>
+                        <div className="subject-actions">
+
+                          <button
+                            className="edit-subject-button"
+                            title={
+                              editingId === subject.id
+                                ? "Save subject details"
+                                : "Edit subject details"
+                            }
+                            onClick={() => toggleEdit(subject.id)}
+                          >
+                            {editingId === subject.id ? (
+                              <Check size={19} />
+                            ) : (
+                              <Pencil size={19} />
+                            )}
+                          </button>
+
+                          <button
+                            className="delete-subject-button"
+                            title="Remove subject"
+                            onClick={() => deleteSubject(subject.id)}
+                          >
+                            <Trash2 size={19} />
+                          </button>
+
+                        </div>
+                      </td>
+
+                    </tr>
+                  ))}
+                </tbody>
+
+              </table>
+            </div>
+
+            {/* MOBILE SUBJECT CARDS */}
+            <div className="subject-mobile-list">
+
+              {internalTotals.map((subject) => (
+                <article
+                  className="mobile-subject-card"
+                  key={subject.id}
+                >
+
+                  <div className="mobile-subject-head">
+                    <div>
+                      <strong>
+                        {subject.name || "New subject"}
+                      </strong>
+
+                      <small>
+                        {subject.credits || "â€”"} credits
+                      </small>
+                    </div>
+
+                    <button
+                      onClick={() => deleteSubject(subject.id)}
+                      aria-label="Delete subject"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+
+                  <div className="mobile-marks-grid">
+
+                    {[
+                      ["CCA 1", "cca1", 15],
+                      ["CCA 2", "cca2", 15],
+                      ["Midterm", "midterm", 30],
+                    ].map(([label, field, max]) => (
+                      <label key={field}>
+                        <span>{label} / {max}</span>
+
+                        <input
+                          type="number"
+                          min="0"
+                          max={max}
+                          value={subject[field]}
+                          onChange={(event) =>
+                            updateSubject(
+                              subject.id,
+                              field,
+                              event.target.value
+                            )
+                          }
+                        />
+                      </label>
+                    ))}
+
+                  </div>
+
+                  <div className="mobile-subject-total">
+                    <span>Internal total</span>
+                    <strong>{subject.internal}/60</strong>
+                  </div>
+
+                </article>
+              ))}
+
+            </div>
+
+            {/* MARKS INFORMATION */}
+            <div className="marks-footnote">
+              <ShieldCheck size={17} />
+
+              <span>
+                Internal = CCA 1 + CCA 2 + Midterm. Minimum internal
+                eligibility: 24/60. End-term examination: 40 marks,
+                with a minimum passing requirement of 16/40.
+              </span>
+            </div>
+
+          </section>
+
+          {/* MOTIVATION */}
+          <section className="motivation-panel">
+
+            <div className="motivation-icon">
+              <Lightbulb size={29} />
+            </div>
+
+            <div className="motivation-copy">
+              <span>YOUR DAILY MOTIVATION</span>
+
+              <h3>Keep going, you can do it! ðŸ’œ</h3>
+
+              <p>
+                Every mark counts. Stay consistent, plan smart,
+                and take one subject at a time.
+              </p>
+
+              {averageInternal !== null && (
+                <small>
+                  Your average internal score so far:{" "}
+                  {averageInternal.toFixed(1)}/60
+                </small>
+              )}
+            </div>
+
+            <div className="motivation-chart" aria-hidden="true">
+
+              <div className="chart-bars">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </div>
+
+              <div className="chart-arrow">
+                <TrendingUp size={66} />
+              </div>
+
+              <span className="chart-spark">âœ¦</span>
+
+            </div>
+          </section>
+
+          {/* MESSAGE */}
+          {message && (
+            <div className="dashboard-message" role="status">
+              <Sparkles size={17} />
+
+              <span>{message}</span>
+
+              <button
+                onClick={() => setMessage("")}
+                aria-label="Dismiss message"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          )}
+
+          {/* FOOTER */}
+          <footer className="dashboard-footer">
+            <span>Â© 2026 KULORA Â· Legacy that shines.</span>
+
+            <span>
+              Made for your academic journey{" "}
+              <span className="footer-heart">â™¥</span>
+            </span>
+          </footer>
+
+        </div>
+      </section>
+    </main>
+  );
+}
+
+export default Dashboard;
+
+

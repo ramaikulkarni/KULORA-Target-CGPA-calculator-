@@ -1,0 +1,113 @@
+﻿import { getCsrfToken } from "./auth";
+
+const API_BASE_URL = "http://localhost:8080/api/curriculum";
+
+async function readResponse(response) {
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || data.error || `Request failed (${response.status})`
+    );
+  }
+
+  return data;
+}
+
+// Upload student's syllabus PDF.
+// Extracted subjects are candidates only; they are NOT saved yet.
+export async function uploadCurriculumPdf(file) {
+  if (!file) {
+    throw new Error("Please select a PDF file.");
+  }
+
+  const csrfToken = await getCsrfToken();
+  const formData = new FormData();
+
+  formData.append("file", file);
+
+  const response = await fetch(`${API_BASE_URL}/upload`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "X-XSRF-TOKEN": csrfToken,
+    },
+    body: formData,
+  });
+
+  return readResponse(response);
+}
+
+// Save only after the student reviews and confirms the subjects.
+export async function confirmCurriculum(curriculumData) {
+  const csrfToken = await getCsrfToken();
+
+  const response = await fetch(`${API_BASE_URL}/confirm`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-XSRF-TOKEN": csrfToken,
+    },
+    body: JSON.stringify(curriculumData),
+  });
+
+  return readResponse(response);
+}
+
+// Get only the logged-in student's curriculums.
+export async function getMyCurriculums() {
+  const response = await fetch(`${API_BASE_URL}/my`, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  return readResponse(response);
+}
+
+// Get one curriculum belonging to the logged-in student.
+export async function getCurriculum(curriculumId) {
+  const response = await fetch(`${API_BASE_URL}/${curriculumId}`, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  return readResponse(response);
+}
+
+// Get previous semester records for the logged-in student.
+export async function getPreviousRecords(currentSemester) {
+  const response = await fetch(
+    `${API_BASE_URL}/previous-records/${currentSemester}`,
+    {
+      method: "GET",
+      credentials: "include",
+    }
+  );
+
+  return readResponse(response);
+}
+
+// Save SGPA for one confirmed previous semester.
+export async function savePreviousSemesterSgpa(
+  currentSemester,
+  curriculumId,
+  sgpa
+) {
+  const csrfToken = await getCsrfToken();
+
+  const response = await fetch(
+    `${API_BASE_URL}/previous-records/${currentSemester}/${curriculumId}/sgpa`,
+    {
+      method: "PUT",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-XSRF-TOKEN": csrfToken,
+      },
+      body: JSON.stringify({ sgpa: Number(sgpa) }),
+    }
+  );
+
+  return readResponse(response);
+}

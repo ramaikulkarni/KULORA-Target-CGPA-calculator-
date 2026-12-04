@@ -1,0 +1,252 @@
+.previous-records-section {
+  margin: 24px 0;
+  padding: 24px;
+  border: 1px solid rgba(168, 121, 255, 0.22);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(29, 21, 43, 0.96), rgba(18, 13, 29, 0.96));
+  color: #f5efff;
+}
+
+.previous-records-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.previous-records-icon {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: #d5b5ff;
+  background: rgba(168, 121, 255, 0.15);
+}
+
+.previous-records-title {
+  flex: 1;
+}
+
+.previous-records-title > span,
+.previous-semester-card-heading > div > span {
+  color: #c39bff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.previous-records-title h2 {
+  margin: 4px 0;
+  font-size: 21px;
+  color: #fff;
+}
+
+.previous-records-title p,
+.previous-curriculum-setup > p {
+  margin: 5px 0 0;
+  color: #b9aec9;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.previous-records-refresh,
+.previous-sgpa-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 39px;
+  padding: 0 13px;
+  border: 1px solid rgba(168, 121, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(168, 121, 255, 0.12);
+  color: #eadbff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.previous-records-refresh:disabled,
+.previous-sgpa-save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.previous-records-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.previous-records-summary > div,
+.previous-credit-info {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid rgba(168, 121, 255, 0.17);
+  border-radius: 12px;
+  background: rgba(168, 121, 255, 0.07);
+}
+
+.previous-records-summary span,
+.previous-credit-info span,
+.previous-sgpa-field span {
+  color: #b9aec9;
+  font-size: 12px;
+}
+
+.previous-records-summary strong,
+.previous-credit-info strong {
+  color: #fff;
+  font-size: 22px;
+}
+
+.previous-semester-card {
+  margin-top: 14px;
+  padding: 18px;
+  border: 1px solid rgba(168, 121, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(12, 9, 20, 0.38);
+}
+
+.previous-semester-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.previous-semester-card-heading h3 {
+  margin: 5px 0 0;
+  color: #fff;
+  font-size: 17px;
+}
+
+.previous-record-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.previous-record-status.complete {
+  color: #9ce7bd;
+  background: rgba(55, 180, 112, 0.12);
+}
+
+.previous-record-status.pending {
+  color: #ffd28a;
+  background: rgba(255, 190, 90, 0.12);
+}
+
+.previous-semester-details {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(150px, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.previous-sgpa-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.previous-sgpa-field input {
+  width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid rgba(168, 121, 255, 0.3);
+  border-radius: 9px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+
+.previous-sgpa-field input:focus {
+  border-color: #a879ff;
+}
+
+.previous-sgpa-save {
+  min-height: 42px;
+  background: linear-gradient(110deg, #a879ff, #c77aff);
+  color: #1a1027;
+  border: none;
+}
+
+.previous-curriculum-setup {
+  margin-top: 12px;
+}
+
+.previous-records-loading,
+.previous-records-success,
+.previous-records-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.previous-records-loading {
+  color: #c9b6e6;
+}
+
+.previous-records-success {
+  color: #9ce7bd;
+}
+
+.previous-records-error {
+  padding: 11px 13px;
+  border-radius: 9px;
+  color: #ffb5c1;
+  background: rgba(255, 90, 120, 0.1);
+}
+
+.previous-records-spin {
+  animation: previous-record-spin 1s linear infinite;
+}
+
+@keyframes previous-record-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 700px) {
+  .previous-records-section {
+    padding: 16px;
+  }
+
+  .previous-records-heading {
+    flex-wrap: wrap;
+  }
+
+  .previous-records-title {
+    min-width: 0;
+  }
+
+  .previous-records-title h2 {
+    font-size: 18px;
+  }
+
+  .previous-records-refresh {
+    margin-left: auto;
+  }
+
+  .previous-semester-details {
+    grid-template-columns: 1fr;
+  }
+
+  .previous-sgpa-save {
+    width: 100%;
+  }
+}
